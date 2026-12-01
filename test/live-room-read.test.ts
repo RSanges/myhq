@@ -70,6 +70,28 @@ test("listPieces: at most 12, skips .git, node_modules and .claude, never follow
   assert.ok(listPieces(work, ["**/*.png", "link/*.png"], NOW - 60 * MINUTE, NOW).every((piece) => !piece.relative.includes("secret")));
 });
 
+test("listPieces: a walk enters only the folders a pattern can match, so a folder of frames next to the piece does not hide it", () => {
+  const work = scratch();
+  const frames = path.join(work, "films", "a-first", "directions", "A", "stills");
+  fs.mkdirSync(frames, { recursive: true });
+  for (let i = 0; i < 5_100; i++) fs.writeFileSync(path.join(frames, `f${String(i).padStart(4, "0")}.png`), "");
+  write(path.join(work, "films", "a-first", "directions", "A", "board.jpg"), "b", NOW - 2 * MINUTE);
+  write(path.join(work, "films", "b-second", "film", "take.mp4"), "t", NOW - MINUTE);
+  write(path.join(work, "films", "b-second", "film", "tries", "old.mp4"), "o", NOW - MINUTE);
+  const found = listPieces(work, ["films/*/film/*.mp4", "films/*/directions/*/*.jpg"], NOW - 60 * MINUTE, NOW);
+  assert.deepEqual(
+    found.map((piece) => piece.relative),
+    ["films/b-second/film/take.mp4", "films/a-first/directions/A/board.jpg"],
+  );
+  // A `**` still reaches any depth below the folders named before it.
+  assert.deepEqual(
+    listPieces(work, ["films/b-*/**/*.mp4"], NOW - 60 * MINUTE, NOW)
+      .map((piece) => piece.relative)
+      .sort(),
+    ["films/b-second/film/take.mp4", "films/b-second/film/tries/old.mp4"],
+  );
+});
+
 test("readExcerpt: the first 40 lines or 4 KB, null for a binary file", () => {
   const work = scratch();
   const lines = Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join("\n");

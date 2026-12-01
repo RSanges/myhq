@@ -47,25 +47,38 @@ const EXCERPT_BYTES = 4096;
 /** A file of the working directory that matches the piece patterns. */
 export type FoundPiece = { relative: string; real: string; kind: PieceKind; mtimeMs: number; size: number };
 
-/** The folders and files before the first wildcard of a pattern, normalized as patternRegExp reads it. */
-function staticPrefix(pattern: string): string {
+/**
+ * A pattern as a walk reads it, normalized as patternRegExp reads it: the
+ * folders and files before its first wildcard (`prefix`), one test per folder
+ * the walk may enter below them (`folders`), and whether any depth is open
+ * under the last of these (`deep`: from a `**` on, or for a pattern without a
+ * wildcard, which also matches what lies under it).
+ */
+function walkPlan(pattern: string): { prefix: string; folders: RegExp[]; deep: boolean } {
   const segments = pattern.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "").split("/");
-  const fixed: string[] = [];
-  for (const segment of segments) {
-    if (/[*?]/.test(segment)) break;
-    fixed.push(segment);
+  const first = segments.findIndex((segment) => /[*?]/.test(segment));
+  if (first === -1) return { prefix: segments.join("/"), folders: [], deep: true };
+  const prefix = segments.slice(0, first).join("/");
+  const folders: RegExp[] = [];
+  // The last segment names the file: the ones before it are the folders to enter.
+  for (const segment of segments.slice(first, -1)) {
+    const test = segment.includes("**") ? null : patternRegExp(segment);
+    if (!test) return { prefix, folders, deep: true };
+    folders.push(test);
   }
-  return fixed.join("/");
+  return { prefix, folders, deep: segments[segments.length - 1]!.includes("**") };
 }
 
 /**
  * The files of `workDir` that match one of `patterns` (relative to it, as
  * room.json `pieces` gives them), of a piece kind, modified between `sinceMs`
  * and `untilMs`: newest first, PIECES_MAX at most. Each pattern is walked from
- * its static prefix; a walk never enters a directory link, `.git`,
- * `node_modules` or `.claude`, and visits WALK_MAX entries at most in all. A
- * file is matched by its real path relative to the real directory, so a link
- * that leads out is never listed.
+ * its static prefix, into the folders it can match only (a pattern that names
+ * the `film` folder of each film never enters the frames kept next to it);
+ * a walk never enters a directory link, `.git`, `node_modules` or `.claude`,
+ * and visits WALK_MAX entries at most in all. A file is matched by its real
+ * path relative to the real directory, so a link that leads out is never
+ * listed.
  */
 export function listPieces(workDir: string, patterns: readonly string[], sinceMs: number, untilMs: number): FoundPiece[] {
   let root: string;
@@ -94,7 +107,7 @@ export function listPieces(workDir: string, patterns: readonly string[], sinceMs
     found.set(relative, { relative, real, kind, mtimeMs: stat.mtimeMs, size: stat.size });
   };
 
-  const walk = (dir: string) => {
+  const walk = (dir: string, folders: readonly RegExp[], deep: boolean) => {
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -106,7 +119,10 @@ export function listPieces(workDir: string, patterns: readonly string[], sinceMs
       budget -= 1;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (!SKIPPED_DIRS.has(entry.name)) walk(full);
+        if (SKIPPED_DIRS.has(entry.name)) continue;
+        if (folders.length > 0) {
+          if (folders[0]!.test(entry.name)) walk(full, folders.slice(1), deep);
+        } else if (deep) walk(full, folders, deep);
       } else if (entry.isFile() || entry.isSymbolicLink()) {
         // A link is considered as a file only: consider() refuses a directory and anything outside.
         consider(full);
@@ -115,14 +131,15 @@ export function listPieces(workDir: string, patterns: readonly string[], sinceMs
   };
 
   for (const pattern of patterns) {
-    const start = path.join(root, staticPrefix(pattern));
+    const plan = walkPlan(pattern);
+    const start = path.join(root, plan.prefix);
     let stat: fs.Stats;
     try {
       stat = fs.lstatSync(start);
     } catch {
       continue;
     }
-    if (stat.isDirectory()) walk(start);
+    if (stat.isDirectory()) walk(start, plan.folders, plan.deep);
     else consider(start);
   }
   return [...found.values()].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, PIECES_MAX);
