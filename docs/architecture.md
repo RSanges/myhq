@@ -9,8 +9,10 @@ how the assistant on Telegram works.
 
 ### A run
 
-A run is one `claude -p` process started by the app for one agent. The command
-is built from the room and role definition in the home directory:
+A run is one `claude -p` process started by the app for one agent. The prompt
+is written to its stdin, never passed as an argument: a command line is capped
+(32,767 characters on Windows), and a prompt with a full mailbox is longer. The
+command is built from the room and role definition in the home directory:
 
 - `--append-system-prompt-file`: the role prompt (`roles/<agent>.md`).
 - `--model`: the model of the agent (`opus`, `sonnet` or `haiku`), or the one

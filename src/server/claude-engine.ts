@@ -220,11 +220,16 @@ export function runEnv(input: Pick<RunInput, "cacheTtl">): Record<string, string
   return input.cacheTtl ? { CLAUDE_CODE_PROMPT_CACHE_TTL: input.cacheTtl } : {};
 }
 
-/** The exact argument list given to `claude`. */
+/**
+ * The exact argument list given to `claude`. The prompt is not in it: it is
+ * written to stdin (ClaudeEngine.run). A command line is capped (32,767
+ * characters on Windows) and a prompt that carries a full mailbox and a room
+ * brief is longer: as an argument, it kept the process from starting
+ * (`spawn ENAMETOOLONG`).
+ */
 export function buildClaudeArgs(input: RunInput): string[] {
   const args = [
     "-p",
-    input.prompt,
     "--output-format",
     "stream-json",
     "--verbose",
@@ -430,9 +435,12 @@ export class ClaudeEngine implements Engine {
     const child = spawn(this.bin, buildClaudeArgs(input), {
       cwd: input.workDir,
       env: { ...input.env, ...CLAUDE_ENV, ...runEnv(input) } as unknown as NodeJS.ProcessEnv,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });
+    // The process may exit, or fail to start, before reading stdin: its end tells why.
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(input.prompt, "utf8");
 
     const kill = () => child.kill();
     if (input.signal.aborted) kill();
