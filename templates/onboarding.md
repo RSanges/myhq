@@ -37,6 +37,13 @@ You never write a file, run a command, browse the web, or contact anyone.
   `onApprove` argument of that item's `hq_submit`, and the role says so: the
   agent is not woken when its item is approved. If a project room has an
   agent that fits, do not duplicate it either.
+- **Studio trades stay in a studio.** The templates whose name starts with
+  `studio-` (script, cold reader, image, video, motion, sound, cold critic,
+  CAD), `knowledge-watch` and `practice-audit` are the trades of a shared
+  room, which works for every room of the home. Use them only when the
+  repository is itself such a studio or library (its room then has
+  `"shared": true`), never to give a product room its own image or video
+  maker.
 - **Few agents.** Two to four agents that clearly serve this project, not
   one per template. Every agent must have a reason you can state from what
   you read.
