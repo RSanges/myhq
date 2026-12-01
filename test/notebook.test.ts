@@ -195,10 +195,9 @@ test("a question without a notebook stays as it was: three read tools, no guard,
   askAgent({ room: "demo", agent: "scout", question: "How are you?" }, { config, engine: recordingEngine(seen) });
   await questionsIdle();
   const input = seen[0]!;
-  // The whole argument list, as it was before notebooks and the read guard existed.
+  // The whole argument list, as it was before notebooks and the read guard existed (the prompt goes to stdin).
   assert.deepEqual(buildClaudeArgs(input), [
     "-p",
-    input.prompt,
     "--output-format",
     "stream-json",
     "--verbose",

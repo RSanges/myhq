@@ -850,9 +850,18 @@ the agent is, what it does, what it may and may not do, and what it submits to
 the approval queue through `hq_submit`. Roles are meant to be read and edited by
 hand and versioned with the rest of the home.
 
-MyHQ ships generic templates in `templates/roles/` (community watch, SEO
-content, videos and social networks, app stores and reviews, metrics analyst,
-lifecycle email, directories and partners, competitor watch, developer). The
+MyHQ ships generic templates in `templates/roles/`: the trades of a project
+room (community watch, SEO content, videos and social networks, app stores and
+reviews, metrics analyst, lifecycle email, directories and partners, competitor
+watch, developer), the trades of a shared studio (`studio-script`,
+`studio-cold-read`, `studio-image`, `studio-video`, `studio-motion`,
+`studio-sound`, `studio-critique`, `studio-cad`: they take orders from the
+other rooms and deliver with `forRoom`, see "Shared rooms") and the two of a
+library (`knowledge-watch`, which keeps one knowledge sheet per trade, and
+`practice-audit`, which questions how a trade works). For a studio or a
+library, `{{audience}}` is the rooms and agents served, `{{targets}}` the
+tools installed and the formats delivered, `{{features}}` the closed list of
+what the room can make on this machine. The
 onboarding agent instantiates them for a project by filling `{{project}}`,
 `{{targets}}`, `{{audience}}`, `{{features}}` (the closed list of what the
 agent may claim), `{{autonomy}}` (A: inside the repository or the project's

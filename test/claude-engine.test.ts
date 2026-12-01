@@ -109,9 +109,8 @@ test("builds the claude command line", () => {
     maxBudgetUsd: 2,
   } as RunInput;
   const args = buildClaudeArgs(input);
-  assert.deepEqual(args.slice(0, 16), [
+  assert.deepEqual(args.slice(0, 15), [
     "-p",
-    "Do it.",
     "--output-format",
     "stream-json",
     "--verbose",
@@ -127,10 +126,29 @@ test("builds the claude command line", () => {
     "--exclude-dynamic-system-prompt-sections",
     "--tools",
   ]);
-  assert.deepEqual(args.slice(16, 21), ["WebSearch", "--allowedTools", "WebSearch", "mcp__hq__*", "--disallowedTools"]);
+  assert.deepEqual(args.slice(15, 20), ["WebSearch", "--allowedTools", "WebSearch", "mcp__hq__*", "--disallowedTools"]);
   assert.deepEqual(args.slice(-2), ["--max-budget-usd", "2"]);
   assert.ok(!args.includes("--max-turns"));
   assert.ok(!args.includes("--effort"), "no effort: the CLI's default");
+});
+
+// A command line is capped (32,767 characters on Windows): a prompt that carries
+// a full mailbox and a room brief is longer, and the process then fails to start
+// (`spawn ENAMETOOLONG`). The prompt goes to stdin, so the arguments do not grow with it.
+test("the prompt is not an argument: the command line does not grow with it", () => {
+  const prompt = "A long message of the mailbox. ".repeat(4000);
+  const input = {
+    prompt,
+    model: "sonnet",
+    rolePath: "/h/rooms/demo/roles/scout.md",
+    mcpConfigPath: "/h/data/runs/1.mcp.json",
+    allowedTools: ["WebSearch", "mcp__hq__*"],
+    maxBudgetUsd: 2,
+  } as RunInput;
+  assert.ok(prompt.length > 100_000);
+  const args = buildClaudeArgs(input);
+  assert.ok(!args.includes(prompt));
+  assert.deepEqual(args, buildClaudeArgs({ ...input, prompt: "Do it." }));
 });
 
 test("an agent's effort is passed as --effort", () => {

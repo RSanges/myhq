@@ -32,8 +32,18 @@ const ROLES = [
   "dev",
   "directories-partners",
   "email-lifecycle",
+  "knowledge-watch",
   "metrics-analyst",
+  "practice-audit",
   "seo-content",
+  "studio-cad",
+  "studio-cold-read",
+  "studio-critique",
+  "studio-image",
+  "studio-motion",
+  "studio-script",
+  "studio-sound",
+  "studio-video",
   "video-social",
 ];
 
@@ -69,7 +79,7 @@ test("instantiation refuses invalid values and unknown placeholders", () => {
 });
 
 /** Words written with a capital inside a sentence that a generic template may use. */
-const GENERIC_NAMES = new Set(["AI", "GEO", "Git", "Markdown", "MyHQ", "SEO"]);
+const GENERIC_NAMES = new Set(["AI", "CAD", "GEO", "Git", "Markdown", "MyHQ", "SEO"]);
 
 test("templates are generic: no proper name, path, address, link or amount", () => {
   for (const file of fs.readdirSync(dir)) {

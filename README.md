@@ -5,18 +5,33 @@ bring you what needs your approval. It runs on your own machine: agents run
 through the official Claude Code binary (`claude -p`), and everything an agent
 wants to publish goes through your approval queue.
 
-**Status: pre-alpha.** The first slice is in place (database, HQ MCP server,
-runner, HTTP API, the one-page interface with approval desk, team, live feed
-and usage meter), the assistant on Telegram of the second slice (commands,
-approval buttons, conversation, voice notes, files, extensions from the home),
-and the third slice on the MyHQ side: routines with an armed state and a
-journal, generic role templates, `npm run init`, onboarding a project through
-the approval queue, and a daily export. The fourth slice adds the animated
-floor, the home page (`/`): a small agency in isometric pixel art, with its
-lobby, your own office, offices, meeting room and kitchen, where agents type,
-think, walk to a colleague's desk or to your tray as their runs happen. Your
-desk (the items to decide, the team, the feed) is a click on your office away,
-at `/bureau`.
+**Status: pre-alpha, in daily use by its author.** The four slices of the
+plan are built (the core, the assistant on Telegram, the team and onboarding,
+the animated floor), and what daily use asked for came on top: shared studios
+that every room orders from, one queue gated by what the machine has free, a
+surveillance room that shows the work as it is produced, a switchboard of
+what is stuck with a supervisor agent that unblocks it, questions to an agent
+outside of a run, room folders, guards on what an agent reads and writes, and
+a settings page. Expect the schemas of the home to move between versions.
+
+## The pages
+
+- `/`: the floor, a small agency in isometric pixel art (lobby, your own
+  office, one office per room, meeting room, kitchen) where agents type,
+  think, walk to a colleague's desk or to your tray as their runs happen.
+- `/bureau`: your desk, a click on your office away. Each object on it is a
+  module: the pile of items to decide, the team, the feed, the queue, and the
+  Standard, the switchboard of what is stuck.
+- `/surveillance`: one tile per agent working now, with the piece it works on
+  shown large (a video, an image, a 3D part, a text), what it says it is
+  doing, and what waits in the queue.
+- `/dossiers`: the room folders, what each room received and delivered.
+- `/reglages`: the settings of the home in five tabs, with a room manager
+  (pause, archive, label, delete a room, remove an agent).
+
+The interface is in French for now; the code, the docs and the role templates
+are in English, and agents write in the language of the home (`language` in
+`myhq.json`).
 
 ## Concepts
 
@@ -26,26 +41,88 @@ at `/bureau`.
   a list of allowed tools and a working directory. Roles are plain files you
   can read and edit by hand.
 - **Run**: one execution of an agent, a `claude -p` process. Every run records
-  its events, tokens and cost.
+  its events, tokens and cost, has a soft deadline and a hard limit, and
+  resumes its task after an interruption.
 - **Routine**: a cron of an agent in `room.json`, with an optional task. It
   only starts runs when the agent is armed and the scheduler is on
   (`HQ_SCHEDULER=on`), through the same lock and daily cap as any run, and
   every firing is journaled.
 - **Approval queue**: the only way an agent can put something out. A post, a
-  public reply, an email or a pull request is submitted as a pending item. You
-  approve it, reject it, or ask for a revision.
+  public reply, an email or a pull request is submitted as a pending item,
+  with the files it delivers (video, image, sound, 3D part, PDF) shown on the
+  desk. You approve it, reject it, or ask for a revision, with a remark pinned
+  on a point of an image or a frame if you want.
 - **HQ MCP server**: a small MCP server that is the agents' only door to the
-  office (messages, submissions, task updates, memory). Everything that goes
-  through it is logged.
+  office (messages, submissions, questions to you, status, memory, orders).
+  Everything that goes through it is logged.
+- **Shared room (studio)**: a room with `"shared": true` works for all the
+  others. A project room orders from it with a message, and the studio
+  delivers into the pile of the room that ordered. A project room can give
+  it a **brief** (brand, references), joined to every run that works for it.
+- **The queue and the machine**: agents run side by side with no fixed cap.
+  What cannot start waits in one queue and starts by itself when the machine
+  can take it: an agent may declare the RAM and GPU memory it needs, or hold
+  them only for a heavy step (`hq_machine_hold`), and a veto command of your
+  own can hold everything back (a game running, for example). You can put a
+  task first.
+- **Subjects and benches**: you can follow several pieces of work with the
+  same agent, each in its own tab, and an agent marked `parallel` runs them
+  at the same time, each on its own bench (a Git worktree of its own when the
+  agent has one).
+- **Questions**: writing to an agent from its sheet asks it something without
+  starting a run; a run in progress hears what you write at its next status.
+  An agent can also ask you (`hq_ask`), and a deliverable can carry questions.
+- **The Standard and the supervisor**: the Standard lists what is stuck in
+  every room (blocked tasks, tasks nothing takes, failed runs). An agent
+  marked `"supervisor": true` reads it, checks the facts, relaunches what
+  failed for a passing reason, and hands you only what needs a decision.
+- **Notebook and door**: an agent may keep a notebook of what was agreed with
+  you, in your notes vault. It never reads the rest of the vault: for a fact
+  it needs, it asks the assistant through a guarded door and gets a short
+  answer, never a file.
+- **Guards**: MyHQ enforces itself where an agent may write and what it may
+  read (hooks on the file tools), rather than trusting the CLI's path rules.
+- **Room folders**: "one room, one folder". MyHQ files each approved delivery
+  in the folder of its room, by drawer, and by order for a room that serves
+  clients. Agents never write there.
 - **Onboarding**: adding a project is itself an agent run that submits the
   proposed room to your approval queue (« Ajouter une salle », or `/salle
-  <path>` on Telegram). The roles are instantiated from generic templates
-  shipped in `templates/roles/`. On approval the room is written in your home
+  <path>` on Telegram). The roles are instantiated from the templates below.
+  On approval the room is written in your home
   and the developer's Git worktree is created; the project only gets a short
-  block for its `CLAUDE.md`, which you add yourself.
+  block for its `CLAUDE.md`, which you add yourself. The receptionist of the
+  floor can also propose one missing agent for an existing room.
 - **The assistant on Telegram**: notifies you when an item waits for you or a
   run fails, lets you approve from your phone, and can be extended with
   commands of your own.
+
+## Role templates
+
+`templates/roles/` holds generic role prompts, in English, that onboarding
+fills for a project through six placeholders (`{{project}}`, `{{targets}}`,
+`{{audience}}`, `{{features}}`, `{{autonomy}}`, `{{guardrails}}`). They are
+starting points: a role in your home is a plain file you rewrite as the agent
+learns. Nothing in them belongs to a particular project.
+
+| Kind | Templates |
+| --- | --- |
+| Project room | `dev`, `seo-content`, `video-social`, `community-watch`, `competitor-watch`, `aso-reviews`, `email-lifecycle`, `directories-partners`, `metrics-analyst` |
+| Shared studio | `studio-script`, `studio-cold-read`, `studio-image`, `studio-video`, `studio-motion`, `studio-sound`, `studio-critique`, `studio-cad` |
+| Library | `knowledge-watch`, `practice-audit` |
+
+The studio templates carry what running a studio taught: an order names the
+room that asked and the delivery goes back to its pile; an agent asks once
+and says it waits rather than guessing; heavy steps hold the machine's memory
+only while they last; and no maker rates its own work, a cold reader (for
+scripts) and a cold critic (for frames and sound) who see nothing of the
+author's intentions do. They name no tool: the tools and models installed on
+your machine go in `{{targets}}` and `{{features}}`. The library keeps the
+other agents current: `knowledge-watch` maintains one knowledge sheet per
+trade from official sources, `practice-audit` questions how a trade works and
+proposes changes, which you approve like anything else.
+
+`templates/onboarding.md` and `templates/agent-proposal.md` are the prompts of
+the onboarding agent and of the receptionist.
 
 ## Home directory
 
@@ -60,12 +137,14 @@ data never mix with the code.
   rooms/
     <room>/
       room.json
+      brief.md          what a studio must know to work for this room (optional)
       roles/
         <agent>.md
   assistant.json      the Telegram assistant: chat, voice, files, extensions
-  myhq.json           settings of the home, such as the daily export (optional)
+  myhq.json           settings of the home: language, machine, desk, export (optional)
   assistant/
     commands/         extensions for the Telegram assistant
+  folders/            the room folders: what each room received and delivered
   data/               SQLite database, work directories and worktrees (ignored by Git)
 ```
 
@@ -237,7 +316,7 @@ pm2 startup                  # prints a command to run once with sudo
 pm2 save
 ```
 
-## Accès depuis le téléphone et le Mac (Tailscale)
+## Access from your phone and your laptop (Tailscale)
 
 MyHQ listens on `127.0.0.1` only, and that does not change. To read and
 validate from your phone or your Mac, put the PC and your devices on a private
